@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f2">
+  <title>Open Loop — keep the small promises</title>
+  <style>
+    :root { color-scheme: light; --ink:#202821; --muted:#69736a; --line:#dce2d9; --paper:#f5f6f2; --card:#fff; --green:#236d50; --soft:#e4f1e9; --amber:#956319; --red:#a74336; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { max-width:960px; margin:auto; padding:52px 24px 80px; }
+    header { display:flex; align-items:flex-start; justify-content:space-between; gap:24px; margin-bottom:32px; }
+    .eyebrow { color:var(--green); font-size:.77rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
+    h1 { font-size:clamp(2.1rem,5vw,3.3rem); line-height:1.08; letter-spacing:-.045em; margin:8px 0 10px; }
+    h2 { font-size:1.15rem; letter-spacing:-.02em; margin:0; }
+    p { margin:.25rem 0; color:var(--muted); }
+    .privacy { border:1px solid var(--line); border-radius:999px; padding:8px 12px; color:var(--muted); white-space:nowrap; font-size:.82rem; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:26px 0; }
+    .stat,.panel,.item { background:var(--card); border:1px solid var(--line); border-radius:16px; }
+    .stat { padding:18px 20px; }
+    .stat strong { display:block; font-size:1.7rem; letter-spacing:-.04em; }
+    .stat span { color:var(--muted); font-size:.86rem; }
+    .panel { padding:22px; margin:16px 0 28px; }
+    form { display:grid; grid-template-columns:1.6fr 1fr 1fr; gap:14px; align-items:end; margin-top:17px; }
+    label { display:grid; gap:6px; color:#354037; font-size:.84rem; font-weight:650; }
+    input,textarea,button { font:inherit; }
+    input,textarea { width:100%; border:1px solid #cbd4ca; border-radius:9px; background:#fff; color:var(--ink); padding:10px 12px; outline:none; }
+    input:focus,textarea:focus { border-color:var(--green); box-shadow:0 0 0 3px #236d5020; }
+    button { border:0; border-radius:9px; padding:10px 14px; cursor:pointer; font-weight:700; }
+    button:focus-visible { outline:3px solid #236d5070; outline-offset:2px; }
+    .primary { background:var(--green); color:white; min-height:42px; }
+    .quiet { color:var(--green); background:var(--soft); }
+    .danger { color:var(--red); background:#f8e9e6; }
+    .section-head { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:28px 0 12px; }
+    .filters { display:flex; gap:8px; flex-wrap:wrap; }
+    .filter { padding:7px 11px; background:transparent; color:var(--muted); border:1px solid var(--line); font-size:.84rem; }
+    .filter[aria-pressed="true"] { background:var(--soft); color:var(--green); border-color:#bdd6c6; }
+    #list { display:grid; gap:10px; }
+    .item { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:14px; padding:16px 18px; }
+    .promise { font-weight:720; overflow-wrap:anywhere; }
+    .details { color:var(--muted); font-size:.87rem; margin-top:3px; }
+    .badge { display:inline-block; margin-left:8px; border-radius:999px; padding:2px 8px; background:#eef0ed; color:var(--muted); font-size:.74rem; font-weight:700; vertical-align:1px; }
+    .badge.overdue { background:#f8e9e6; color:var(--red); }
+    .badge.soon { background:#faf1df; color:var(--amber); }
+    .actions { display:flex; gap:7px; }
+    .actions button { font-size:.82rem; padding:8px 10px; }
+    .empty { padding:36px 20px; text-align:center; color:var(--muted); border:1px dashed #cbd4ca; border-radius:16px; }
+    .review { display:flex; align-items:center; justify-content:space-between; gap:20px; }
+    .review p { max-width:590px; }
+    .notice { margin-top:18px; color:var(--muted); font-size:.82rem; }
+    @media (max-width:680px) { main{padding:32px 16px 56px} header{display:block} .privacy{display:inline-block;margin-top:8px} form{grid-template-columns:1fr} .stats{gap:8px} .stat{padding:14px 12px} .stat strong{font-size:1.4rem} .item{grid-template-columns:1fr} .actions{justify-content:flex-start} .review{align-items:flex-start;flex-direction:column} }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="eyebrow">A personal follow-up tracker</div>
+      <h1>Keep the small promises.</h1>
+      <p>One quiet queue for what you said you’d do, and who you said it to.</p>
+    </div>
+    <div class="privacy">Stored in this browser only</div>
+  </header>
+
+  <section class="stats" aria-label="Follow-up summary">
+    <div class="stat"><strong id="open-count">0</strong><span>Open loops</span></div>
+    <div class="stat"><strong id="overdue-count">0</strong><span>Overdue</span></div>
+    <div class="stat"><strong id="soon-count">0</strong><span>Due this week</span></div>
+  </section>
+
+  <section class="panel" aria-labelledby="capture-heading">
+    <h2 id="capture-heading">Capture a follow-up</h2>
+    <p>A short promise and a name are enough. Add a date when you have one.</p>
+    <form id="capture-form">
+      <label>What did you say you’d do?
+        <input id="promise" name="promise" placeholder="Send Maya the revised outline" required maxlength="240">
+      </label>
+      <label>Who is it for?
+        <input id="person" name="person" placeholder="Maya" required maxlength="100">
+      </label>
+      <label>Due date (optional)
+        <input id="due-date" name="due-date" type="date">
+      </label>
+      <label style="grid-column:1 / -1">Context (optional)
+        <textarea id="notes" name="notes" rows="2" maxlength="500" placeholder="A little context to help future you"></textarea>
+      </label>
+      <button class="primary" type="submit">Save follow-up</button>
+    </form>
+  </section>
+
+  <div class="section-head">
+    <h2>Your follow-ups</h2>
+    <div class="filters" role="group" aria-label="Filter follow-ups">
+      <button class="filter" type="button" data-filter="open" aria-pressed="true">Open</button>
+      <button class="filter" type="button" data-filter="done" aria-pressed="false">Completed</button>
+      <button class="filter" type="button" data-filter="all" aria-pressed="false">All</button>
+    </div>
+  </div>
+  <section id="list" aria-live="polite"></section>
+
+  <section class="panel review">
+    <div>
+      <h2>Weekly review</h2>
+      <p>Make a Markdown snapshot of overdue, upcoming, and untouched open loops for your planning block.</p>
+    </div>
+    <button id="download-review" class="quiet" type="button">Download review</button>
+  </section>
+  <p class="notice">Your entries stay in this browser’s local storage. They are not uploaded to GitHub or sent to a server. Clearing browser data will remove them.</p>
+</main>
+<script>
+(() => {
+  const STORAGE_KEY = "open-loop.follow-ups.v1";
+  let items = [];
+  let filter = "open";
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    items = Array.isArray(stored) ? stored.filter(item => item && typeof item.promise === "string") : [];
+  } catch { items = []; }
+
+  const todayISO = () => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  };
+  const esc = value => String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const stateFor = item => {
+    if (item.status === "done") return {label:"Completed", kind:""};
+    if (!item.dueDate) return {label:"No date", kind:""};
+    const today = todayISO();
+    if (item.dueDate < today) {
+      const days = Math.round((Date.parse(today + "T00:00:00") - Date.parse(item.dueDate + "T00:00:00")) / 86400000);
+      return {label:`Overdue by ${days}d`, kind:"overdue"};
+    }
+    const soon = new Date(Date.parse(today + "T00:00:00") + 7 * 86400000).toISOString().slice(0,10);
+    if (item.dueDate <= soon) return {label:item.dueDate === today ? "Due today" : "Due this week", kind:"soon"};
+    return {label:"On track", kind:""};
+  };
+  const save = () => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
+    catch { alert("This browser could not save the follow-up. Check that local storage is available and not full."); }
+  };
+  const render = () => {
+    const open = items.filter(item => item.status !== "done");
+    const today = todayISO();
+    document.getElementById("open-count").textContent = open.length;
+    document.getElementById("overdue-count").textContent = open.filter(item => item.dueDate && item.dueDate < today).length;
+    const week = new Date(Date.parse(today + "T00:00:00") + 7 * 86400000).toISOString().slice(0,10);
+    document.getElementById("soon-count").textContent = open.filter(item => item.dueDate && item.dueDate >= today && item.dueDate <= week).length;
+    document.querySelectorAll("[data-filter]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.filter === filter)));
+    const shown = items.filter(item => filter === "all" || (filter === "done" ? item.status === "done" : item.status !== "done"));
+    const list = document.getElementById("list");
+    if (!shown.length) {
+      list.innerHTML = `<div class="empty">${filter === "done" ? "No completed follow-ups yet." : "Nothing is slipping through. Capture a follow-up above when one appears."}</div>`;
+      return;
+    }
+    list.innerHTML = shown.map(item => {
+      const state = stateFor(item);
+      const details = [`For ${esc(item.person)}`, state.label, item.dueDate ? `Due ${esc(item.dueDate)}` : "", item.notes ? esc(item.notes) : ""].filter(Boolean).join(" · ");
+      const action = item.status === "done"
+        ? `<button class="danger" type="button" data-delete="${esc(item.id)}" aria-label="Delete completed follow-up: ${esc(item.promise)}">Delete</button>`
+        : `<button class="quiet" type="button" data-done="${esc(item.id)}">Mark done</button>`;
+      return `<article class="item"><div><div class="promise">${esc(item.promise)} <span class="badge ${state.kind}">${esc(state.label)}</span></div><div class="details">${details}</div></div><div class="actions">${action}</div></article>`;
+    }).join("");
+    list.querySelectorAll("[data-done]").forEach(button => button.addEventListener("click", () => {
+      const item = items.find(entry => entry.id === button.dataset.done);
+      if (item) { item.status = "done"; item.updatedAt = new Date().toISOString(); save(); render(); }
+    }));
+    list.querySelectorAll("[data-delete]").forEach(button => button.addEventListener("click", () => {
+      items = items.filter(item => item.id !== button.dataset.delete); save(); render();
+    }));
+  };
+
+  document.getElementById("capture-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const dueDate = document.getElementById("due-date").value;
+    if (dueDate && dueDate < todayISO()) { alert("Due date cannot be in the past."); return; }
+    items.unshift({id:crypto.randomUUID(), promise:document.getElementById("promise").value.trim(), person:document.getElementById("person").value.trim(), dueDate, notes:document.getElementById("notes").value.trim(), status:"open", createdAt:new Date().toISOString(), updatedAt:new Date().toISOString()});
+    save(); event.target.reset(); render();
+  });
+  document.querySelectorAll("[data-filter]").forEach(button => button.addEventListener("click", () => { filter = button.dataset.filter; render(); }));
+  document.getElementById("download-review").addEventListener("click", () => {
+    const open = items.filter(item => item.status !== "done");
+    const today = todayISO();
+    const week = new Date(Date.parse(today + "T00:00:00") + 7 * 86400000).toISOString().slice(0,10);
+    const overdue = open.filter(item => item.dueDate && item.dueDate < today);
+    const upcoming = open.filter(item => item.dueDate && item.dueDate >= today && item.dueDate <= week);
+    const stale = open.filter(item => (Date.now() - Date.parse(item.updatedAt || item.createdAt)) / 86400000 >= 7);
+    const section = (title, rows) => `## ${title}\n${rows.length ? rows.map(item => `- **${item.promise}** — ${item.person}${item.dueDate ? ` — due ${item.dueDate}` : ""}`).join("\n") : "- Nothing here."}`;
+    const report = `# Open Loop weekly review — ${today}\n\n${open.length} open follow-up(s): ${overdue.length} overdue, ${upcoming.length} due in the next 7 days, ${stale.length} untouched for 7+ days.\n\n${section("Overdue", overdue)}\n\n${section("Due in the next 7 days", upcoming)}\n\n${section("Needs a nudge", stale)}\n`;
+    const url = URL.createObjectURL(new Blob([report], {type:"text/markdown;charset=utf-8"}));
+    const link = document.createElement("a"); link.href = url; link.download = `open-loop-review-${today}.md`; link.click(); URL.revokeObjectURL(url);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
